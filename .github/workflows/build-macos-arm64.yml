@@ -68,7 +68,8 @@ jobs:
           test "$(lipo -archs dist/dexios)" = arm64
           dist/dexios --version
           dist/dexios --help
-          tar -czf dexios-v8.8.1-macos-arm64.tar.gz -C dist dexios
+          cp LICENSE dist/LICENSE
+          tar -czf dexios-v8.8.1-macos-arm64.tar.gz -C dist dexios LICENSE
           shasum -a 256 dexios-v8.8.1-macos-arm64.tar.gz > dexios-v8.8.1-macos-arm64.tar.gz.sha256
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
@@ -78,3 +79,31 @@ jobs:
             dexios-v8.8.1-macos-arm64.tar.gz
             dexios-v8.8.1-macos-arm64.tar.gz.sha256
           if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified build
+        uses: actions/download-artifact@v4
+        with:
+          name: dexios-v8.8.1-macos-arm64
+      - name: Verify checksum and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c dexios-v8.8.1-macos-arm64.tar.gz.sha256
+          tag=v8.8.1-macos-arm64
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists; refusing to replace published files."
+            exit 1
+          fi
+          gh release create "$tag" \
+            dexios-v8.8.1-macos-arm64.tar.gz \
+            dexios-v8.8.1-macos-arm64.tar.gz.sha256 \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Dexios v8.8.1 for macOS ARM64" \
+            --notes "Unofficial native Apple Silicon build of upstream Dexios v8.8.1 (brxken128/dexios@68b31c04d0a1ae6965e56c2897ce4d3c01e4933c). Rust 1.79.0, locked third-party dependencies, two local lockfile version corrections and three redundant Rust path qualification fixes. Built and tested on macOS 15 ARM64. Includes upstream license and SHA-256 checksum. Rosetta is not required."
