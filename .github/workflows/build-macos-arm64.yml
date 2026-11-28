@@ -28,6 +28,20 @@ jobs:
           rustup toolchain install 1.79.0 --profile minimal --target aarch64-apple-darwin
           rustc +1.79.0 --version
           test "$(uname -m)" = arm64
+      - name: Synchronize upstream lockfile package versions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("Cargo.lock")
+          text = path.read_text()
+          for name, old, new in [("dexios", "8.8.0", "8.8.1"), ("dexios-domain", "1.0.0", "1.0.1")]:
+              before = f'[[package]]\nname = "{name}"\nversion = "{old}"\n'
+              after = f'[[package]]\nname = "{name}"\nversion = "{new}"\n'
+              assert text.count(before) == 1, f"Unexpected lockfile entry: {name}"
+              text = text.replace(before, after, 1)
+          path.write_text(text)
+          PY
+          git diff -- Cargo.lock
       - name: Build CLI
         run: cargo +1.79.0 build --release --locked -p dexios --target aarch64-apple-darwin
       - name: Test CLI and encryption libraries
