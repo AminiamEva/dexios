@@ -42,6 +42,19 @@ jobs:
           path.write_text(text)
           PY
           git diff -- Cargo.lock
+      - name: Fix redundant Rust path qualifications
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for name in ("add", "change", "delete"):
+              path = Path(f"dexios-domain/src/key/{name}.rs")
+              text = path.read_text()
+              old = "core::header::Header::deserialize"
+              assert text.count(old) == 1, f"Unexpected source: {path}"
+              assert "use core::header::{Header, HeaderVersion};" in text
+              path.write_text(text.replace(old, "Header::deserialize", 1))
+          PY
+          git diff -- dexios-domain/src/key
       - name: Build CLI
         run: cargo +1.79.0 build --release --locked -p dexios --target aarch64-apple-darwin
       - name: Test CLI and encryption libraries
